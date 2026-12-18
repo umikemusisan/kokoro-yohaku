@@ -1,41 +1,47 @@
 export const spaces = {
-  private: {
-    name: '半個室',
-    icon: 'door',
-    wish: '一人で静かに過ごしたい',
-    description: '仕切りのある席で、一人の時間を。',
+  bed: {
+    name: 'ベッドの部屋',
+    icon: 'bed',
+    photo: 'bed.webp',
+    photoAlt: '木目の壁と穏やかな照明のある、ベッドを置いた一人用の部屋',
+    wish: '横になって休みたい',
+    description: '一人用のベッドで、横になってひと休み。',
     features: [
-      '一人用チェア、小さなテーブル',
-      '会話が届きにくい配置。生活音は聞こえます。',
-      '手元を照らす暖色の照明',
-      '仕切りで座った位置の視線を遮ります。',
-      '入口は開放型です。遮音・施錠設備はありません。',
+      '一人用ベッド',
+      '廊下を歩く音や外の音が聞こえる場合があります。',
+      '枕元を照らす暖色の照明',
+      '室内は廊下から直接見えにくい配置です。',
+      '一人で過ごせる部屋です。',
     ],
   },
-  lounge: {
-    name: '共有ラウンジ',
-    icon: 'sofa',
-    wish: '人の気配を感じながら休みたい',
-    description: '人の気配を感じながら、ゆったりと。',
+  cat: {
+    name: '猫のいる部屋',
+    icon: 'cat',
+    photo: 'cat.webp',
+    photoAlt: '木目の室内で、窓辺に猫がくつろいでいる部屋',
+    wish: '猫のそばでゆっくりしたい',
+    description: '猫が過ごす空間で、思い思いの時間を。',
     features: [
-      'ソファ、共用テーブル、椅子',
-      '利用者の会話や出入りの音があります。',
-      '窓からの自然光と暖色照明',
-      '座席間にゆとりがあります。',
-      '共用エリアです。会話は周囲に聞こえる場合があります。',
+      '椅子、猫用のベッドと遊び場',
+      '猫の鳴き声や足音が聞こえることがあります。',
+      '窓からの自然光と暖色の照明',
+      '座席から窓辺や猫の過ごす様子を見られます。',
+      '利用者は一人ずつ入室できます。',
     ],
   },
-  deck: {
-    name: '屋外デッキ',
-    icon: 'leaf',
-    wish: '外の空気に触れたい',
-    description: '風や緑を感じながら、ひと休み。',
+  cushion: {
+    name: 'クッションの部屋',
+    icon: 'cushion',
+    photo: 'cushion.webp',
+    photoAlt: 'マットと大小のクッションを置いた、やわらかな光の部屋',
+    wish: 'クッションにもたれてくつろぎたい',
+    description: 'クッションやマットで、好きな姿勢でくつろげます。',
     features: [
-      '木のデッキ、ベンチ',
-      '風や周辺の環境音が聞こえます。',
-      '屋外の自然光。一部に日陰があります。',
-      '開放的で、周囲から見える場所です。',
-      '共用の屋外スペースです。天候により利用できない場合があります。',
+      '大小のクッション、床マット',
+      '静かに過ごせる配置です。周囲の生活音が聞こえる場合があります。',
+      '壁を照らすやわらかな間接照明',
+      '床に座る位置は廊下から直接見えにくい配置です。',
+      '一人で過ごせる部屋です。',
     ],
   },
 };
@@ -46,39 +52,49 @@ export function seedDemo() {
   const now = Date.now();
   return {
     containers: [
-      { id: 'demo-private', type: 'private', capacity: 4, occupied: 1, updatedAt: now },
-      { id: 'demo-lounge', type: 'lounge', capacity: 8, occupied: 4, updatedAt: now },
-      { id: 'demo-deck', type: 'deck', capacity: 4, occupied: 1, updatedAt: now },
+      { id: 'demo-bed-1', type: 'bed', capacity: 1, occupied: 1, updatedAt: now },
+      { id: 'demo-bed-2', type: 'bed', capacity: 1, occupied: 0, updatedAt: now },
+      { id: 'demo-bed-3', type: 'bed', capacity: 1, occupied: 0, updatedAt: now },
+      { id: 'demo-cat-1', type: 'cat', capacity: 1, occupied: 1, updatedAt: now },
+      { id: 'demo-cushion-1', type: 'cushion', capacity: 1, occupied: 1, updatedAt: now },
+      { id: 'demo-cushion-2', type: 'cushion', capacity: 1, occupied: 0, updatedAt: now },
     ],
     surveys: [
-      ...Array.from({ length: 8 }, (_, i) => ({
-        used: i % 2 ? 'lounge' : 'private',
-        wanted: 'private',
-        rating: i % 2 ? 4 : 5,
-      })),
-      { used: 'lounge', wanted: 'lounge', rating: 4 },
-      { used: 'deck', wanted: 'deck', rating: 5 },
+      { used: 'cat', wanted: 'cat', rating: 5 },
+      { used: 'bed', wanted: 'cat', rating: 4 },
+      { used: 'cushion', wanted: 'cat', rating: 5 },
+      { used: 'cat', wanted: 'cat', rating: 4 },
+      { used: 'cat', wanted: 'cat', rating: 5 },
+      { used: 'cushion', wanted: 'cat', rating: 4 },
+      { used: 'bed', wanted: 'bed', rating: 5 },
+      { used: 'bed', wanted: 'bed', rating: 4 },
+      { used: 'cat', wanted: 'bed', rating: 4 },
+      { used: 'cushion', wanted: 'cushion', rating: 5 },
     ],
   };
 }
 
-export function status(capacity, occupied) {
-  if (!capacity) return ['利用停止', 'closed'];
-  if (capacity === occupied) return ['満席', 'full'];
-  if (occupied / capacity >= 0.75) return ['残りわずか', 'busy'];
-  return ['空きあり', ''];
+export function roomStatus(occupied) {
+  return occupied ? ['利用中', 'full'] : ['空き', ''];
 }
 
-export function totals(containers) {
+export function status(capacity, occupied) {
+  if (!capacity) return ['利用停止', 'closed'];
+  if (capacity === occupied) return ['全室利用中', 'full'];
+  if (occupied / capacity >= 0.75) return ['残りわずか', 'busy'];
+  return ['空室あり', ''];
+}
+
+export function totals(rooms) {
   const result = { capacity: 0, occupied: 0 };
-  for (const container of containers) {
-    result.capacity += container.capacity;
-    result.occupied += container.occupied;
+  for (const room of rooms) {
+    result.capacity += room.capacity;
+    result.occupied += room.occupied;
   }
   return result;
 }
 
-export function analytics(surveys, containers) {
+export function analytics(surveys, rooms) {
   const count = surveys.length;
   const demand = Object.fromEntries(spaceTypes.map(type => [type, 0]));
   let score = 0;
@@ -90,8 +106,8 @@ export function analytics(surveys, containers) {
   const peak = Math.max(...Object.values(demand));
   const candidates = spaceTypes.filter(type => demand[type] === peak && demand[type] / count >= 0.4);
   const expand = count < 5 ? [] : candidates.filter(type => {
-    const { capacity, occupied } = totals(containers.filter(container => container.type === type));
-    return capacity === 0 || occupied / capacity >= 0.75 || demand[type] > capacity;
+    const { capacity, occupied } = totals(rooms.filter(room => room.type === type));
+    return demand[type] > capacity || occupied / capacity >= 0.75;
   });
   return { count, demand, average: count ? (score / count).toFixed(1) : '—', expand };
 }

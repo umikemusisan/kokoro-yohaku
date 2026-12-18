@@ -1,8 +1,8 @@
 import { firebaseConfig } from './config.js';
-import { seedDemo } from './model.js';
+import { seedDemo, spaceTypes } from './model.js';
 
-const KEY = 'kokoro-yohaku-demo-v1';
-const SESSION = 'kokoro-yohaku-demo-admin';
+const KEY = 'kokoro-yohaku-room-demo-v1';
+const SESSION = 'kokoro-yohaku-room-demo-admin';
 
 export async function createStore() {
   if (firebaseConfig) {
@@ -37,12 +37,12 @@ function demoStore() {
     if (!isAdmin()) throw new Error('管理者としてログインしてください。');
   };
   const mutate = change => {
-    const commit = () => {
+    const commit = async () => {
       const state = read();
       change(state);
       write(state);
     };
-    return navigator.locks ? navigator.locks.request(KEY, commit) : Promise.resolve().then(commit);
+    return navigator.locks ? navigator.locks.request(KEY, commit) : commit();
   };
   const subscribe = (set, callback, value) => {
     set.add(callback);
@@ -66,27 +66,33 @@ function demoStore() {
       sessionStorage.removeItem(SESSION);
       authReaders.forEach(callback => callback(false));
     },
-    answer: answer => mutate(state => state.surveys.push(answer)),
+    answer: ({ used, wanted, rating }) => mutate(state => {
+      if (!spaceTypes.includes(used) || !spaceTypes.includes(wanted) || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+        throw new Error('選んだ部屋と評価を確認してください。');
+      }
+      state.surveys.push({ used, wanted, rating });
+    }),
     setOccupied: (id, occupied) => mutate(state => {
       requireAdmin();
-      const container = state.containers.find(item => item.id === id);
-      if (!container || occupied > container.capacity) throw new Error('コンテナまたは定員を確認してください。');
-      Object.assign(container, { occupied, updatedAt: Date.now() });
+      const room = state.containers.find(item => item.id === id);
+      if (!room || (occupied !== 0 && occupied !== 1)) throw new Error('部屋と利用状況を確認してください。');
+      Object.assign(room, { occupied, updatedAt: Date.now() });
     }),
-    add: (type, capacity) => mutate(state => {
+    add: type => mutate(state => {
       requireAdmin();
+      if (!spaceTypes.includes(type)) throw new Error('追加する部屋の種類を選んでください。');
       state.containers.push({
         id: crypto.randomUUID(),
         type,
-        capacity,
+        capacity: 1,
         occupied: 0,
         updatedAt: Date.now(),
       });
     }),
     remove: id => mutate(state => {
       requireAdmin();
-      const container = state.containers.find(item => item.id === id);
-      if (!container || container.occupied !== 0) throw new Error('利用人数を 0 人にしてから削除してください。');
+      const room = state.containers.find(item => item.id === id);
+      if (!room || room.occupied !== 0) throw new Error('部屋を空室にしてから削除してください。');
       state.containers = state.containers.filter(item => item.id !== id);
     }),
     reset: () => mutate(state => {

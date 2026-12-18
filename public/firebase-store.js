@@ -9,14 +9,14 @@ export async function firebaseStore(config) {
   const app = appSdk.initializeApp(config);
   const auth = authSdk.getAuth(app);
   const db = fs.getFirestore(app);
-  const containers = fs.collection(db, 'containers');
-  const surveys = fs.collection(db, 'surveys');
+  const rooms = fs.collection(db, 'rooms');
+  const surveys = fs.collection(db, 'roomSurveys');
 
   return {
     demo: false,
     containers: (callback, failure) =>
       fs.onSnapshot(
-        containers,
+        rooms,
         { includeMetadataChanges: true },
         snapshot => callback(snapshot.docs.map(doc => {
           const data = doc.data();
@@ -45,9 +45,9 @@ export async function firebaseStore(config) {
     logout: () => authSdk.signOut(auth),
     answer: answer => fs.addDoc(surveys, { ...answer, createdAt: fs.serverTimestamp() }),
     setOccupied: (id, occupied) =>
-      fs.updateDoc(fs.doc(containers, id), { occupied, updatedAt: fs.serverTimestamp() }),
-    add: (type, capacity) =>
-      fs.addDoc(containers, { type, capacity, occupied: 0, updatedAt: fs.serverTimestamp() }),
-    remove: id => fs.deleteDoc(fs.doc(containers, id)),
+      fs.updateDoc(fs.doc(rooms, id), { occupied, updatedAt: fs.serverTimestamp() }),
+    add: type =>
+      fs.addDoc(rooms, { type, capacity: 1, occupied: 0, updatedAt: fs.serverTimestamp() }),
+    remove: id => fs.deleteDoc(fs.doc(rooms, id)),
   };
 }

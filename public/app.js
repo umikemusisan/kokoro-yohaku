@@ -1,4 +1,4 @@
-import { spaces, spaceTypes, totals, status, analytics } from './model.js';
+import { spaces, spaceTypes, totals, status, roomStatus, analytics } from './model.js';
 import { createStore } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,9 +7,9 @@ const paths = {
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
   'arrow-right': '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   'arrow-down': '<path d="M12 4v15m-6-6 6 6 6-6"/>',
-  door: '<path d="M4 21h16M7 21V5l10-2v18m-4-8h.01"/>',
-  sofa: '<path d="M5 13V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5M5 18v2m14-2v2M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z"/>',
-  leaf: '<path d="M5 20c4-5 6-8 11-11m-9 8c-5-6 1-12 13-13 0 10-3 15-13 13Z"/>',
+  bed: '<path d="M3 19V6m18 13V12a2 2 0 0 0-2-2h-8v6m-8 0h18M3 10h5a3 3 0 0 1 3 3v3"/>',
+  cat: '<path d="M4 13V5l5 4h6l5-4v8a8 8 0 0 1-16 0Zm4 0h.01m8 0h.01M11 16l1 1 1-1"/>',
+  cushion: '<path d="M5 5c2 1 12 1 14 0-1 2-1 12 0 14-2-1-12-1-14 0 1-2 1-12 0-14Z"/><path d="M8 8c2 1 6 1 8 0m-8 8c2-1 6-1 8 0"/>',
   users: '<circle cx="9" cy="8" r="3"/><path d="M3 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-14a3 3 0 0 1 0 6m1 2a4 4 0 0 1 3 4v2"/>',
 };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
@@ -24,18 +24,45 @@ const options =
 for (const select of document.querySelectorAll('select[name=used],select[name=wanted],select[name=type]')) {
   select.innerHTML = options;
 }
-$('add-form').elements.type.value = 'private';
+$('add-form').elements.type.value = spaceTypes[0];
 
 let store;
 let containers = [];
 let surveys = [];
 let preference;
+let selectedRoomId;
+let roomNumbers = new Map();
 let availability = 'loading';
 let cached = false;
 let analyticsState = 'loading';
 let authenticated = false;
 let unsubscribeSurveys;
-const countFor = (type) => totals(containers.filter((item) => item.type === type));
+const roomsOfType = (type) => containers.filter((room) => room.type === type);
+const countFor = (type) => totals(roomsOfType(type));
+
+function numberRooms(rooms) {
+  const numbers = new Map();
+  const additions = [];
+  for (const room of rooms) {
+    const demoMatch = /^demo-(bed|cat|cushion)-([1-9]\d*)$/.exec(room.id);
+    if (demoMatch && Number(demoMatch[2]) < 100) {
+      const typeIndex = spaceTypes.indexOf(demoMatch[1]);
+      numbers.set(room.id, String((typeIndex + 1) * 100 + Number(demoMatch[2])));
+    } else {
+      additions.push(room);
+    }
+  }
+  const idCounts = new Map();
+  for (const { id } of additions) {
+    const prefix = id.slice(0, 6);
+    idCounts.set(prefix, (idCounts.get(prefix) ?? 0) + 1);
+  }
+  for (const { id } of additions) {
+    const prefix = id.slice(0, 6);
+    numbers.set(id, `R-${idCounts.get(prefix) === 1 ? prefix : id}`);
+  }
+  return numbers;
+}
 const spaceIcon = (type) => `<span class="space-icon ${type}">${icon(spaces[type].icon)}</span>`;
 const meter = (occupied, capacity) =>
   `<div class="meter" aria-hidden="true"><span style="width:${capacity ? (occupied / capacity) * 100 : 0}%"></span></div>`;
@@ -69,21 +96,27 @@ function publicView() {
       ? new Intl.DateTimeFormat('ja-JP', { dateStyle: 'short', timeStyle: 'short' }).format(latest)
       : '';
     message('freshness', [mode, time && '最終更新 ' + time].filter(Boolean).join(' · '));
-    $('overview').innerHTML = `<div class="overview">${icon('users')} <strong>施設全体</strong><span>利用中 ${occupied} / ${capacity} 人</span>${badge(capacity, occupied)}</div>`;
+    $('overview').innerHTML = `<div class="overview">${icon('users')} <strong>施設全体</strong><span>空き ${capacity - occupied} / ${capacity} 室 · 利用中 ${occupied} 室</span>${badge(capacity, occupied)}</div>`;
     $('space-cards').innerHTML = spaceTypes
       .map((type) => {
         const { capacity, occupied } = countFor(type);
         const space = spaces[type];
         return `<article class="card">
           <div class="card-head"><div class="card-name">${spaceIcon(type)}<h3>${space.name}</h3></div>${badge(capacity, occupied)}</div>
+          <img class="room-card-image" src="./assets/${escape(space.photo)}" alt="${escape(space.photoAlt)}">
           <p>${space.description}</p>
           ${meter(occupied, capacity)}
-          <div class="card-bottom"><span>空き ${capacity - occupied} / ${capacity} 席</span><button class="text-button" data-detail="${type}">空間の詳細 ${icon('arrow-right')}</button></div>
+          <div class="card-bottom"><span>空き ${capacity - occupied} / ${capacity} 室</span>${capacity ? detailButton(type) : ''}</div>
         </article>`;
       })
       .join('');
   }
   renderRecommendation();
+  renderPlan();
+}
+
+function detailButton(type) {
+  return `<button type="button" class="text-button" data-detail="${type}">部屋の詳細 ${icon('arrow-right')}</button>`;
 }
 
 function renderRecommendation() {
@@ -93,7 +126,7 @@ function renderRecommendation() {
   if (availability === 'ready') {
     note =
       capacity > occupied
-        ? `現在 ${capacity - occupied} 席空いています。`
+        ? `現在 ${capacity - occupied} 室空いています。`
         : `現在${status(capacity, occupied)[0]}です。`;
     if (capacity <= occupied) {
       const alternative = spaceTypes.find((type) => {
@@ -106,29 +139,86 @@ function renderRecommendation() {
   $('recommendation').innerHTML = `<div class="result">
     <strong>${spaces[preference].name}</strong>
     <p>${spaces[preference].description} ${note}</p>
-    <button class="text-button" data-detail="${preference}">空間の詳細 ${icon('arrow-right')}</button>
+    ${availability === 'ready' && capacity ? detailButton(preference) : ''}
   </div>`;
 }
 
 $('preferences').innerHTML = spaceTypes
   .map((type) => `<button class="choice" aria-pressed="false" data-preference="${type}">${spaceIcon(type)}${spaces[type].wish}</button>`)
   .join('');
-$('plan').innerHTML = spaceTypes
-  .map((type) => `<button class="${type}" data-plan="${type}" aria-pressed="false">${icon(spaces[type].icon)}${spaces[type].name}</button>`)
-  .join('');
-
-function renderFacility(type) {
-  document.querySelectorAll('[data-plan]').forEach((button) => {
-    button.setAttribute('aria-pressed', String(button.dataset.plan === type));
-  });
-  const labels = ['設備', '音', '光', '視線', 'プライバシー'];
-  const features = labels.map((label, index) => `<dt>${label}</dt><dd>${spaces[type].features[index]}</dd>`).join('');
-  const photo = type === 'private'
-    ? '<figure class="interior"><img src="./assets/interior.webp" alt="木の仕切りとセージグリーンの一人掛けチェアがある半個室" loading="lazy"><figcaption>半個室の内装イメージ</figcaption></figure>'
-    : '';
-  $('facility-detail').innerHTML = `<h3 tabindex="-1">${spaces[type].name}</h3><dl>${features}</dl>${photo}`;
+function planRoomButton(room) {
+  return `<button type="button" class="plan-room ${room.type} ${room.occupied ? 'occupied' : 'available'}" data-plan="${escape(room.id)}" aria-pressed="${room.id === selectedRoomId}">
+    ${icon(spaces[room.type].icon)}
+    <span class="plan-room-number">${escape(roomNumbers.get(room.id))}</span>
+    <span class="plan-room-name">${spaces[room.type].name}</span>
+    <span class="plan-room-status">${roomStatus(room.occupied)[0]}</span>
+  </button>`;
 }
-renderFacility('private');
+
+function renderPlan() {
+  const plan = $('plan');
+  if (availability !== 'ready' || !containers.length) {
+    const note = availability === 'loading'
+      ? '間取りを読み込み中…'
+      : availability === 'error'
+        ? '間取りを取得できませんでした。'
+        : '表示できる部屋がありません。';
+    selectedRoomId = undefined;
+    plan.innerHTML = `<p class="plan-empty">${note}</p>`;
+    renderFacility();
+    return;
+  }
+  const active = document.activeElement.closest('[data-plan]')?.dataset.plan;
+  const selected = containers.find((room) => room.id === selectedRoomId) ?? containers[0];
+  selectedRoomId = selected.id;
+  const midpoint = Math.ceil(containers.length / 2);
+  const top = containers.slice(0, midpoint).map(planRoomButton).join('');
+  const bottom = containers.slice(midpoint).map(planRoomButton).join('');
+  plan.innerHTML = `<div class="plan-row">${top}</div>
+    <div class="plan-corridor"><span class="plan-entrance">入口 →</span><span class="plan-corridor-label">廊下</span></div>
+    <div class="plan-row">${bottom}</div>`;
+  const buttons = [...plan.querySelectorAll('[data-plan]')];
+  if (active) {
+    const restore = buttons.find((button) => button.dataset.plan === active);
+    (restore ?? buttons[0]).focus({ preventScroll: true });
+  }
+  renderFacility(selected);
+}
+
+function renderFacility(room) {
+  const detail = $('facility-detail');
+  if (!room) {
+    detail.innerHTML = '<h3 tabindex="-1">部屋の詳細</h3><p>部屋が表示されると、設備や過ごし方を確認できます。</p>';
+    return;
+  }
+  const { type } = room;
+  const space = spaces[type];
+  const [label, variant] = roomStatus(room.occupied);
+  const labels = ['設備', '音', '光', '視線', 'プライバシー'];
+  const features = labels
+    .map((label, index) => `<dt>${label}</dt><dd>${space.features[index]}</dd>`)
+    .join('');
+  detail.innerHTML = `<div class="detail-head">
+    <h3 tabindex="-1">${space.name}</h3>
+    <span class="badge ${variant}">${label}</span>
+  </div>
+  <p class="detail-room-number">部屋 ${escape(roomNumbers.get(room.id))} · 一人用</p>
+  <figure class="interior">
+    <img src="./assets/${escape(space.photo)}" alt="${escape(space.photoAlt)}" loading="lazy">
+    <figcaption>${space.name}の内装イメージ</figcaption>
+  </figure>
+  <dl>${features}</dl>`;
+}
+
+function selectRoom(room) {
+  selectedRoomId = room.id;
+  $('plan').querySelectorAll('[data-plan]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.plan === room.id));
+  });
+  renderFacility(room);
+}
+
+renderPlan();
 
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
@@ -140,9 +230,15 @@ document.addEventListener('click', (event) => {
     });
     renderRecommendation();
   }
-  if (button.dataset.plan) renderFacility(button.dataset.plan);
+  if (button.dataset.plan) {
+    const room = containers.find((item) => item.id === button.dataset.plan);
+    if (room) selectRoom(room);
+  }
   if (button.dataset.detail) {
-    renderFacility(button.dataset.detail);
+    const rooms = roomsOfType(button.dataset.detail);
+    const room = rooms.find((item) => !item.occupied) ?? rooms[0];
+    if (!room) return;
+    selectRoom(room);
     location.hash = 'facility';
     $('facility').scrollIntoView();
     $('facility-detail').querySelector('h3').focus({ preventScroll: true });
@@ -175,13 +271,19 @@ function renderContainers() {
   const focused = document.activeElement.closest('form[data-id]')?.dataset.id;
   $('container-list').innerHTML = containers.length
     ? containers.map((item) => `<div class="container-row">
-        <strong>${spaces[item.type].name} <small>定員 ${item.capacity} 人 · 利用中 ${item.occupied} 人</small><small class="container-code">ID ${escape(item.id)}</small></strong>
+        <strong>${spaces[item.type].name} <small>部屋 ${escape(roomNumbers.get(item.id))} · ${roomStatus(item.occupied)[0]}</small></strong>
         <form class="occupancy-form" data-id="${escape(item.id)}">
-          <label>利用人数<input aria-label="${spaces[item.type].name}の利用人数" name="occupied" type="number" min="0" max="${item.capacity}" required value="${item.occupied}"></label><button class="btn outline">保存</button>
+          <label>利用状況
+            <select name="occupied">
+              <option value="0"${item.occupied === 0 ? ' selected' : ''}>空き</option>
+              <option value="1"${item.occupied === 1 ? ' selected' : ''}>利用中</option>
+            </select>
+          </label>
+          <button class="btn outline">保存</button>
         </form>
         <button class="btn danger" data-remove="${escape(item.id)}">削除</button>
       </div>`).join('')
-    : '<p>コンテナが登録されていません。</p>';
+    : '<p>部屋が登録されていません。</p>';
   for (const form of $('container-list').querySelectorAll('form')) {
     if (drafts.has(form.dataset.id)) {
       form.elements.occupied.value = drafts.get(form.dataset.id);
@@ -262,9 +364,9 @@ $('container-list').addEventListener('input', (event) => {
 $('container-list').addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target;
-  const occupied = form.elements.occupied.valueAsNumber;
+  const occupied = Number(form.elements.occupied.value);
   delete form.dataset.dirty;
-  action(event.submitter, 'admin-status', () => store.setOccupied(form.dataset.id, occupied), '利用人数を更新しました。');
+  action(event.submitter, 'admin-status', () => store.setOccupied(form.dataset.id, occupied), '部屋の利用状況を更新しました。');
 });
 
 $('container-list').addEventListener('click', (event) => {
@@ -273,19 +375,19 @@ $('container-list').addEventListener('click', (event) => {
   const item = containers.find((container) => container.id === button.dataset.remove);
   if (!item) return;
   if (item.occupied > 0) {
-    message('admin-status', '利用人数を 0 人にしてから削除してください。', true);
+    message('admin-status', '利用状況を「空き」にしてから削除してください。', true);
     $('admin-status').focus();
     return;
   }
-  if (window.confirm(`${spaces[item.type].name}のコンテナを削除しますか？`)) {
-    action(button, 'admin-status', () => store.remove(item.id), 'コンテナを削除しました。');
+  if (window.confirm(`部屋 ${roomNumbers.get(item.id)}（${spaces[item.type].name}）を削除しますか？`)) {
+    action(button, 'admin-status', () => store.remove(item.id), '部屋を削除しました。');
   }
 });
 
 $('add-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  const { type, capacity } = event.target.elements;
-  action(event.submitter, 'admin-status', () => store.add(type.value, capacity.valueAsNumber), 'コンテナを追加しました。');
+  const type = event.target.elements.type.value;
+  action(event.submitter, 'admin-status', () => store.add(type), '部屋を追加しました。');
 });
 
 $('reset-demo').onclick = (event) => {
@@ -310,6 +412,7 @@ try {
   store.containers(
     (data, fromCache = false) => {
       containers = data;
+      roomNumbers = numberRooms(data);
       cached = fromCache;
       availability = 'ready';
       publicView();
