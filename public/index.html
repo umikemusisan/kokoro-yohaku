@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f8f7f1" />
+    <meta name="theme-color" content="#faf7f0" />
     <title>こころの余白 | ひとりで過ごせる小さな個室</title>
     <link rel="stylesheet" href="./style.css" />
     <script type="module" src="./app.js"></script>
@@ -26,17 +26,17 @@
         <section id="home" class="hero">
           <div class="shell hero-inner">
             <div class="hero-copy">
-              <p class="eyebrow"><span></span>一人で落ち着ける、小さな部屋</p>
+              <p class="eyebrow"><span></span>一人で過ごす、ブロックのような小さな部屋</p>
               <h1><span>外に出る、</span><span>その一歩のために。</span></h1>
-              <p class="intro">ベッドで横になったり、猫と過ごしたり、クッションに座ってひと休みしたり。廊下でつながる小さな個室から、自分のペースで過ごせる場所を選べます。</p>
+              <p class="intro">勉強する、横になる、体を動かす。過ごし方の違う小さな個室を、ブロックのように組み合わせた施設です。今日の自分に合う部屋を選べます。</p>
               <div class="actions">
                 <a class="btn primary" href="#spaces">空いている個室を見る <span data-icon="arrow-down"></span></a>
                 <a class="btn outline" href="#guide">過ごし方を探す <span data-icon="arrow-right"></span></a>
               </div>
             </div>
             <figure class="hero-figure">
-              <img src="./assets/shelter.webp" alt="木々のそばに小さな個室が連なっている施設のイメージ" fetchpriority="high" />
-              <figcaption>廊下でつながる個室のイメージ</figcaption>
+              <img src="./assets/shelter.webp" alt="小さな箱型の一人用個室を、地上と上の階に組み合わせた施設の外観" fetchpriority="high" />
+              <figcaption>個室を組み合わせた施設のイメージ</figcaption>
             </figure>
           </div>
         </section>
@@ -44,7 +44,7 @@
           <div class="section-head">
             <div>
               <h2>いまの空き状況</h2>
-              <p>ベッド、猫、クッションの部屋ごとに、空いている個室を確認できます。</p>
+              <p>自習、クッション、ベッド、動物、運動の部屋ごとに空き状況を確認できます。</p>
             </div>
             <div id="freshness" class="freshness" role="status">読み込み中…</div>
           </div>
@@ -61,11 +61,11 @@
         </section>
         <section class="shell section" id="facility">
           <h2>個室の配置と設備</h2>
-          <p>入口から一本の廊下を通って、それぞれの個室に向かいます。</p>
+          <p>箱型の個室をつないだ施設です。地上階は共用通路、上の階は階段から入れます。</p>
           <div class="facility-grid">
             <div class="plan-card">
-              <h3>配置図</h3>
-              <p>部屋を選ぶと、空き状況や設備が表示されます。</p>
+              <h3>正面から見た配置</h3>
+              <p>部屋を選ぶと、空き状況や設備が表示されます。配置が広いときは左右にスクロールできます。</p>
               <div class="plan" id="plan"></div>
               <small>個室は一室につき一人で利用できます。</small>
             </div>
@@ -76,7 +76,7 @@
           <div class="shell section survey-grid">
             <div>
               <h2>体験を聞かせてください</h2>
-              <p>個室を利用したあとの匿名アンケートです。回答は、部屋の設備や増設の検討に役立てます。</p>
+              <p>個室を利用したあとの匿名アンケートです。使ってみたい部屋や、新しい部屋のアイデアを教えてください。</p>
             </div>
             <form id="survey-form" class="panel">
               <label>利用した部屋の種類<select name="used" required></select></label>
@@ -92,6 +92,10 @@
                 </select>
               </label>
               <label>今後利用したい部屋の種類<select name="wanted" required></select></label>
+              <label id="survey-idea-field" hidden>
+                新しい部屋のアイデア
+                <input type="text" name="idea" maxlength="24" placeholder="読書の部屋など" />
+              </label>
               <button class="btn primary" type="submit">匿名で回答する <span data-icon="arrow-right"></span></button>
               <div id="survey-status" role="status"></div>
             </form>
@@ -120,12 +124,17 @@
             <div id="container-list"></div>
             <form id="add-form" class="add-form">
               <label>部屋の種類<select name="type" required></select></label>
+              <label>設置場所<select name="slot" required></select></label>
+              <label id="room-label-field" hidden>
+                部屋の名前
+                <input type="text" name="label" maxlength="24" />
+              </label>
               <button class="btn primary">個室を追加</button>
             </form>
           </section>
           <section class="panel admin-panel">
-            <h2>アンケート集計と部屋の需要</h2>
-            <p>「今後利用したい部屋の種類」の回答を集計しています。</p>
+            <h2>アンケート集計と増設提案</h2>
+            <p>希望する部屋を集計し、既存の部屋の増設と新しい部屋の候補を表示します。</p>
             <div id="analytics"></div>
           </section>
           <section class="panel admin-panel" id="reset-panel">

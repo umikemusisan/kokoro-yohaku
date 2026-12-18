@@ -1,8 +1,8 @@
 import { firebaseConfig } from './config.js';
-import { seedDemo, spaceTypes } from './model.js';
+import { availableSlots, canRemoveRoom, newRoom, roomId, seedDemo, surveyResponse } from './model.js';
 
-const KEY = 'kokoro-yohaku-room-demo-v1';
-const SESSION = 'kokoro-yohaku-room-demo-admin';
+const KEY = 'kokoro-yohaku-block-demo-v1';
+const SESSION = 'kokoro-yohaku-block-demo-admin';
 
 export async function createStore() {
   if (firebaseConfig) {
@@ -66,33 +66,28 @@ function demoStore() {
       sessionStorage.removeItem(SESSION);
       authReaders.forEach(callback => callback(false));
     },
-    answer: ({ used, wanted, rating }) => mutate(state => {
-      if (!spaceTypes.includes(used) || !spaceTypes.includes(wanted) || !Number.isInteger(rating) || rating < 1 || rating > 5) {
-        throw new Error('選んだ部屋と評価を確認してください。');
-      }
-      state.surveys.push({ used, wanted, rating });
-    }),
+    answer: answer => mutate(state => state.surveys.push(surveyResponse(answer))),
     setOccupied: (id, occupied) => mutate(state => {
       requireAdmin();
       const room = state.containers.find(item => item.id === id);
       if (!room || (occupied !== 0 && occupied !== 1)) throw new Error('部屋と利用状況を確認してください。');
       Object.assign(room, { occupied, updatedAt: Date.now() });
     }),
-    add: type => mutate(state => {
+    add: (type, slot, label) => mutate(state => {
       requireAdmin();
-      if (!spaceTypes.includes(type)) throw new Error('追加する部屋の種類を選んでください。');
-      state.containers.push({
-        id: crypto.randomUUID(),
-        type,
-        capacity: 1,
-        occupied: 0,
-        updatedAt: Date.now(),
-      });
+      const room = newRoom(type, slot, label);
+      const canPlace = availableSlots(state.containers).some(
+        position => position.level === room.level && position.column === room.column,
+      );
+      if (!canPlace) throw new Error('この位置には部屋を追加できません。');
+      state.containers.push({ ...room, id: roomId(room.level, room.column), updatedAt: Date.now() });
     }),
     remove: id => mutate(state => {
       requireAdmin();
       const room = state.containers.find(item => item.id === id);
-      if (!room || room.occupied !== 0) throw new Error('部屋を空室にしてから削除してください。');
+      if (!canRemoveRoom(state.containers, room)) {
+        throw new Error('空きの2段目、または上に部屋がない空きの地上端を選んでください。');
+      }
       state.containers = state.containers.filter(item => item.id !== id);
     }),
     reset: () => mutate(state => {
