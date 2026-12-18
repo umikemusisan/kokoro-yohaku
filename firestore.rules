@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin() {
+      return request.auth != null && request.auth.token.get('admin', false) == true;
+    }
+    function typeAllowed(value) {
+      return value in ['private', 'lounge', 'deck'];
+    }
+    function validContainer() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['type', 'capacity', 'occupied', 'updatedAt'])
+        && d.keys().hasAll(['type', 'capacity', 'occupied', 'updatedAt'])
+        && typeAllowed(d.type)
+        && d.capacity is int && d.capacity >= 1 && d.capacity <= 50
+        && d.occupied is int && d.occupied >= 0 && d.occupied <= d.capacity
+        && d.updatedAt == request.time;
+    }
+    match /containers/{id} {
+      allow read: if true;
+      allow create: if admin() && validContainer() && request.resource.data.occupied == 0;
+      allow update: if admin() && validContainer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['occupied', 'updatedAt']);
+      allow delete: if admin() && resource.data.occupied == 0;
+    }
+    match /surveys/{id} {
+      allow read: if admin();
+      allow create: if request.resource.data.keys().hasOnly(['used', 'wanted', 'rating', 'createdAt'])
+        && request.resource.data.keys().hasAll(['used', 'wanted', 'rating', 'createdAt'])
+        && typeAllowed(request.resource.data.used) && typeAllowed(request.resource.data.wanted)
+        && request.resource.data.rating is int && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5 && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

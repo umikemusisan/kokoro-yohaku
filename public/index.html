@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8f7f0" />
+    <title>こころの余白 | コンテナシェルター</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">本文へ移動</a>
+    <header class="top">
+      <div class="shell top-inner">
+        <a class="brand" href="#home"><span class="brand-mark" data-icon="sprout"></span>こころの余白</a>
+        <nav aria-label="メインメニュー">
+          <a href="#spaces">空き状況</a>
+          <a href="#guide">過ごし方</a>
+          <a href="#facility">施設について</a>
+        </nav>
+        <a class="admin-link" href="#admin"><span data-icon="lock"></span><span>管理者</span></a>
+      </div>
+    </header>
+    <main id="main">
+      <div id="visitor">
+        <section id="home" class="hero">
+          <div class="shell hero-inner">
+            <div class="hero-copy">
+              <p class="eyebrow"><span></span>移動・増設型コンテナシェルター</p>
+              <h1><span>外に出る、</span><span>その一歩のために。</span></h1>
+              <p class="intro">少しだけ外の空気を吸いたい日。静かに一人で過ごしたい日。<br class="desktop" />こころの余白は、自分のペースで立ち寄れる場所です。</p>
+              <div class="actions">
+                <a class="btn primary" href="#spaces">空き状況を見る <span data-icon="arrow-down"></span></a>
+                <a class="btn outline" href="#guide">過ごし方を探す <span data-icon="arrow-right"></span></a>
+              </div>
+            </div>
+            <figure class="hero-figure">
+              <img src="./assets/shelter.webp" alt="木々に囲まれた、木のデッキのあるコンテナシェルターのイメージ" />
+              <figcaption>コンテナシェルターの完成イメージ</figcaption>
+            </figure>
+          </div>
+        </section>
+        <section class="shell section spaces" id="spaces">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow"><span></span>AVAILABILITY</p>
+              <h2>いまの空き状況</h2>
+              <p>その日の気分に合わせて、過ごす場所を選べます。</p>
+            </div>
+            <div id="freshness" class="freshness" role="status">読み込み中…</div>
+          </div>
+          <div id="overview"></div>
+          <div id="space-cards" class="cards"></div>
+        </section>
+        <section class="guide-band" id="guide">
+          <div class="shell section">
+            <p class="eyebrow"><span></span>FIND YOUR SPACE</p>
+            <h2>どんなふうに過ごしたいですか？</h2>
+            <p>いまの気分に近いものを一つ選んでください。</p>
+            <div id="preferences" class="cards"></div>
+            <div id="recommendation" role="status"></div>
+          </div>
+        </section>
+        <section class="shell section" id="facility">
+          <p class="eyebrow"><span></span>FACILITY GUIDE</p>
+          <h2>施設について</h2>
+          <p>空間ごとの設備や、音・光・視線の特徴をご案内します。</p>
+          <div class="facility-grid">
+            <div class="plan-card">
+              <h3>シェルターの模式図</h3>
+              <p>エリアを選ぶと、特徴を確認できます。</p>
+              <div class="plan" id="plan"></div>
+              <span class="entrance">↑ 入口（共有ラウンジ側）</span>
+              <small>基本配置のイメージです。設置場所や増設により変わります。</small>
+            </div>
+            <div id="facility-detail" class="detail"></div>
+          </div>
+        </section>
+        <section class="survey-band" id="survey">
+          <div class="shell section survey-grid">
+            <div>
+              <p class="eyebrow"><span></span>FEEDBACK</p>
+              <h2>体験を聞かせてください</h2>
+              <p>利用後の匿名アンケートです。回答は施設の改善や増設の検討に役立てます。</p>
+            </div>
+            <form id="survey-form" class="panel">
+              <label>利用した空間<select name="used" required></select></label>
+              <label>
+                過ごしやすさ
+                <select name="rating" required>
+                  <option value="">選択してください</option>
+                  <option value="5">とても過ごしやすかった</option>
+                  <option value="4">過ごしやすかった</option>
+                  <option value="3">普通</option>
+                  <option value="2">やや過ごしにくかった</option>
+                  <option value="1">過ごしにくかった</option>
+                </select>
+              </label>
+              <label>今後利用したい空間<select name="wanted" required></select></label>
+              <button class="btn primary" type="submit">匿名で回答する <span data-icon="arrow-right"></span></button>
+              <div id="survey-status" role="status"></div>
+            </form>
+          </div>
+        </section>
+      </div>
+      <section id="admin" class="shell section" hidden>
+        <p class="eyebrow"><span></span>MANAGEMENT</p>
+        <h1 class="admin-title">施設の管理</h1>
+        <p id="admin-mode"></p>
+        <div id="admin-login" class="panel login" hidden>
+          <button id="demo-login" class="btn primary" type="button" hidden>デモ管理者として入る</button>
+          <form id="login-form" hidden>
+            <label>メールアドレス<input type="email" name="email" autocomplete="username" required /></label>
+            <label>パスワード<input type="password" name="password" autocomplete="current-password" required /></label>
+            <button class="btn primary">ログイン</button>
+          </form>
+        </div>
+        <div id="admin-dashboard" hidden>
+          <div class="actions">
+            <button class="btn outline" id="sign-out">ログアウト</button>
+            <a class="btn outline" href="#spaces">利用者画面を確認</a>
+          </div>
+          <section class="panel admin-panel">
+            <h2>利用人数とコンテナ</h2>
+            <p>人数を保存すると、空き状況に反映されます。</p>
+            <div id="container-list"></div>
+            <form id="add-form" class="add-form">
+              <label>空間の種類<select name="type" required></select></label>
+              <label>定員<input required name="capacity" type="number" min="1" max="50" value="4" /></label>
+              <button class="btn primary">コンテナを追加</button>
+            </form>
+          </section>
+          <section class="panel admin-panel">
+            <h2>アンケート集計と空間の需要</h2>
+            <p>「今後利用したい空間」の回答を空間ごとに集計しています。</p>
+            <div id="analytics"></div>
+          </section>
+          <section class="panel admin-panel" id="reset-panel">
+            <h2>発表用データのリセット</h2>
+            <p>利用人数・コンテナ・アンケートを初期デモデータに戻します。</p>
+            <button id="reset-demo" class="btn danger">デモデータをリセット</button>
+          </section>
+        </div>
+        <div id="admin-status" role="status" tabindex="-1"></div>
+      </section>
+    </main>
+    <footer class="footer">
+      <div class="shell footer-inner">
+        <a class="brand" href="#home"><span class="brand-mark" data-icon="sprout"></span>こころの余白</a>
+        <p>大学 創造工学 発表プロジェクト</p>
+        <a href="#survey">体験アンケート <span data-icon="arrow-right"></span></a>
+      </div>
+    </footer>
+  </body>
+</html>
