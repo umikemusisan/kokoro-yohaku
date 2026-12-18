@@ -459,6 +459,10 @@ input, select {
   color: var(--ink);
 }
 .footer { background: var(--white); border-top: 1px solid var(--line); }
+.footer-actions { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.footer-actions a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; }
+.footer-actions .icon { width: 16px; height: 16px; }
+
 .footer-inner {
   display: flex;
   align-items: center;
