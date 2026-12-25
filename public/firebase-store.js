@@ -1,8 +1,9 @@
-import { maxColumn, newRoom, roomId, surveyResponse } from './model.js';
+import { assertLocationId, defaultLocationId, maxColumn, newRoom, roomId, surveyResponse } from './model.js';
 
 const base = 'https://www.gstatic.com/firebasejs/11.10.0/';
 
-export async function firebaseStore(config) {
+export async function firebaseStore(config, locationId = defaultLocationId) {
+  assertLocationId(locationId);
   const [appSdk, authSdk, fs] = await Promise.all([
     import(base + 'firebase-app.js'),
     import(base + 'firebase-auth.js'),
@@ -11,9 +12,10 @@ export async function firebaseStore(config) {
   const app = appSdk.initializeApp(config);
   const auth = authSdk.getAuth(app);
   const db = fs.getFirestore(app);
-  const rooms = fs.collection(db, 'blocks');
-  const surveys = fs.collection(db, 'blockSurveys');
-  const groundLayout = fs.doc(db, 'blockLayout', 'ground');
+  const scope = locationId === defaultLocationId ? [] : ['locations', locationId];
+  const rooms = fs.collection(db, ...scope, 'blocks');
+  const surveys = fs.collection(db, ...scope, 'blockSurveys');
+  const groundLayout = fs.doc(db, ...scope, 'blockLayout', 'ground');
   const roomAt = (level, column) => fs.doc(rooms, roomId(level, column));
 
   const add = (type, slot, label) => {
@@ -70,6 +72,7 @@ export async function firebaseStore(config) {
 
   return {
     demo: false,
+    dispose: () => {},
     containers: (callback, failure) =>
       fs.onSnapshot(
         rooms,

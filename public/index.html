@@ -46,9 +46,15 @@
           <div class="section-head">
             <div>
               <h2>いまの空き状況</h2>
-              <p>自習、クッション、ベッド、動物、運動の部屋ごとに空き状況を確認できます。</p>
+              <p>公園を選んで、部屋ごとの空き状況を確認できます。</p>
             </div>
-            <div id="freshness" class="freshness" role="status">読み込み中…</div>
+            <div class="availability-controls">
+              <div class="location-picker">
+                <label for="availability-location">公園を選ぶ</label>
+                <select id="availability-location"></select>
+              </div>
+              <div id="freshness" class="freshness" role="status">読み込み中…</div>
+            </div>
           </div>
           <div id="overview"></div>
           <div id="space-cards" class="cards"></div>
@@ -64,6 +70,7 @@
         <section class="shell section" id="facility">
           <h2>個室の配置と設備</h2>
           <p>箱型の個室をつないだ施設です。地上階は共用通路、上の階は階段から入れます。</p>
+          <p class="selected-location">表示中の設置場所 <strong id="availability-location-name"></strong></p>
           <div class="facility-grid">
             <div class="plan-card">
               <h3>正面から見た配置</h3>
@@ -90,9 +97,15 @@
                   <dd id="location-access"></dd>
                 </dl>
                 <p id="location-description"></p>
-                <a id="location-source" class="btn outline">
-                  公園の公式アクセス <span aria-hidden="true">↗</span>
-                </a>
+                <p id="location-availability" class="location-availability" role="status">空き状況を読み込み中…</p>
+                <div class="location-actions">
+                  <a href="#spaces" class="btn primary">
+                    空き状況の詳細を見る <span data-icon="arrow-right"></span>
+                  </a>
+                  <a id="location-source" class="btn outline">
+                    公園の公式アクセス <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
               </article>
               <p id="location-selection" class="visually-hidden" role="status"></p>
             </div>
@@ -102,7 +115,7 @@
           <div class="shell section survey-grid">
             <div>
               <h2>体験を聞かせてください</h2>
-              <p>個室を利用したあとの匿名アンケートです。使ってみたい部屋や、新しい部屋のアイデアを教えてください。</p>
+              <p><strong id="survey-location-name"></strong>の利用後アンケートです。匿名で、使ってみたい部屋や新しい部屋のアイデアを教えてください。</p>
             </div>
             <form id="survey-form" class="panel">
               <label>利用した部屋の種類<select name="used" required></select></label>
@@ -129,8 +142,16 @@
         </section>
       </div>
       <section id="admin" class="shell section" hidden>
-        <h1 class="admin-title">施設の管理</h1>
-        <p id="admin-mode"></p>
+        <div class="admin-header">
+          <div>
+            <h1 class="admin-title">施設の管理</h1>
+            <p id="admin-mode"></p>
+          </div>
+          <div class="location-picker">
+            <label for="admin-location">管理する公園</label>
+            <select id="admin-location"></select>
+          </div>
+        </div>
         <div id="admin-login" class="panel login" hidden>
           <button id="demo-login" class="btn primary" type="button" hidden>デモ管理者として入る</button>
           <form id="login-form" hidden>
@@ -150,7 +171,7 @@
             <div id="container-list"></div>
             <form id="add-form" class="add-form">
               <label>部屋の種類<select name="type" required></select></label>
-              <label>設置場所<select name="slot" required></select></label>
+              <label>接続位置<select name="slot" required></select></label>
               <label id="room-label-field" hidden>
                 部屋の名前
                 <input type="text" name="label" maxlength="24" />
@@ -165,7 +186,7 @@
           </section>
           <section class="panel admin-panel" id="reset-panel">
             <h2>発表用データのリセット</h2>
-            <p>個室の配置・利用状況・アンケートを初期デモデータに戻します。</p>
+            <p>選択中の<strong id="admin-location-name"></strong>の個室の配置・利用状況・アンケートを初期デモデータに戻します。</p>
             <button id="reset-demo" class="btn danger">デモデータをリセット</button>
           </section>
         </div>

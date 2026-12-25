@@ -11,6 +11,7 @@ import {
   totals,
 } from './model.js';
 import { createStore } from './store.js';
+import { subscribeLocation } from './site-selection.js';
 
 const $ = (id) => document.getElementById(id);
 const paths = {
@@ -33,6 +34,9 @@ const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => entities[char]);
 const addForm = $('add-form');
 const surveyForm = $('survey-form');
+const loginForm = $('login-form');
+const surveyButton = surveyForm.querySelector('button');
+const addButton = addForm.querySelector('button');
 const roomTypeOptions =
   '<option value="">選択してください</option>' +
   spaceTypes.map((type) => `<option value="${type}">${spaces[type].name}</option>`).join('');
@@ -63,7 +67,7 @@ addForm.elements.type.addEventListener('change', syncRoomLabelField);
 syncIdeaField();
 syncRoomLabelField();
 
-let store;
+let activeSite;
 let containers = [];
 let surveys = [];
 let preference;
@@ -72,7 +76,6 @@ let availability = 'loading';
 let cached = false;
 let analyticsState = 'loading';
 let authenticated = false;
-let unsubscribeSurveys;
 const roomsOfType = (type) => containers.filter((room) => room.type === type);
 const countFor = (type) => totals(roomsOfType(type));
 
@@ -92,7 +95,7 @@ function badge(capacity, occupied) {
 
 function message(id, text, error = false) {
   const element = $(id);
-  element.textContent = text;
+  if (element.textContent !== text) element.textContent = text;
   element.classList.toggle('error', error);
 }
 
@@ -104,17 +107,21 @@ function publicView() {
       failed ? '空き状況を取得できませんでした。再読み込みしてください。' : '読み込み中…',
       failed,
     );
+    message('location-availability', failed ? '空き状況を取得できませんでした。' : '空き状況を読み込み中…', failed);
     $('overview').replaceChildren();
     $('space-cards').replaceChildren();
   } else {
     const { capacity, occupied } = totals(containers);
+    const { location, store } = activeSite;
     const latest = Math.max(0, ...containers.map((item) => item.updatedAt));
     const mode = store.demo ? 'デモモード' : cached ? '保存済みの情報' : 'リアルタイム';
+    const count = `空き ${capacity - occupied} / ${capacity} 室`;
     const time = latest
       ? new Intl.DateTimeFormat('ja-JP', { dateStyle: 'short', timeStyle: 'short' }).format(latest)
       : '';
     message('freshness', [mode, time && '最終更新 ' + time].filter(Boolean).join(' · '));
-    $('overview').innerHTML = `<div class="overview">${icon('users')} <strong>施設全体</strong><span>空き ${capacity - occupied} / ${capacity} 室 · 利用中 ${occupied} 室</span>${badge(capacity, occupied)}</div>`;
+    message('location-availability', `${mode} · ${count}`);
+    $('overview').innerHTML = `<div class="overview">${icon('users')} <strong>${escape(location.name)}</strong><span>${count} · 利用中 ${occupied} 室</span>${badge(capacity, occupied)}</div>`;
     renderAvailabilityCards();
   }
   renderRecommendation();
@@ -327,7 +334,7 @@ function renderPlacement() {
     : '<option value="">接続できる位置がありません</option>';
   if (slots.some((slot) => roomId(slot.level, slot.column) === previous)) select.value = previous;
   select.disabled = !slots.length;
-  addForm.querySelector('button').disabled = !slots.length;
+  addButton.disabled = !slots.length || activeSite.pending.has(addButton);
 }
 
 function renderContainers() {
@@ -396,13 +403,19 @@ function renderAnalytics() {
     <div class="result"><strong>新しい部屋の提案</strong>${suggestions}</div>`;
 }
 
-async function action(button, target, operation, success) {
+async function action(button, target, operation, success, onSuccess) {
+  const context = activeSite;
+  if (!context?.store || context.pending.has(button)) return;
+  context.pending.add(button);
   button.disabled = true;
   message(target, '処理中…');
   try {
-    await operation();
+    await operation(context.store);
+    if (activeSite !== context) return;
+    onSuccess?.();
     message(target, success);
   } catch (error) {
+    if (activeSite !== context) return;
     const known = !error.code && error.message && /[ぁ-んァ-ン一-龯]/.test(error.message);
     message(
       target,
@@ -410,7 +423,11 @@ async function action(button, target, operation, success) {
       true,
     );
   } finally {
-    button.disabled = false;
+    context.pending.delete(button);
+    if (activeSite === context) {
+      if (button === addButton) renderPlacement();
+      else button.disabled = false;
+    }
   }
 }
 
@@ -419,27 +436,34 @@ surveyForm.addEventListener('submit', (event) => {
   const { used, wanted, rating, idea } = Object.fromEntries(new FormData(surveyForm));
   const answer = { used, wanted, rating: Number(rating) };
   if (wanted === 'other') answer.idea = idea.trim();
-  action(event.submitter, 'survey-status', async () => {
-    await store.answer(answer);
-    surveyForm.reset();
-    syncIdeaField();
-  }, '回答を受け付けました。ご協力ありがとうございます。');
+  action(
+    event.submitter ?? surveyButton,
+    'survey-status',
+    (store) => store.answer(answer),
+    '回答を受け付けました。ご協力ありがとうございます。',
+    () => {
+      surveyForm.reset();
+      syncIdeaField();
+    },
+  );
 });
 
-$('login-form').addEventListener('submit', (event) => {
+loginForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const form = event.currentTarget;
-  const { email, password } = Object.fromEntries(new FormData(form));
-  action(event.submitter, 'admin-status', async () => {
-    await store.login(email, password);
-    form.reset();
-  }, 'ログインしました。');
+  const { email, password } = Object.fromEntries(new FormData(loginForm));
+  action(
+    event.submitter ?? loginForm.querySelector('button'),
+    'admin-status',
+    (store) => store.login(email, password),
+    'ログインしました。',
+    () => loginForm.reset(),
+  );
 });
 
 $('demo-login').onclick = (event) =>
-  action(event.currentTarget, 'admin-status', () => store.login(), 'ログインしました。');
+  action(event.currentTarget, 'admin-status', (store) => store.login(), 'ログインしました。');
 $('sign-out').onclick = (event) =>
-  action(event.currentTarget, 'admin-status', () => store.logout(), 'ログアウトしました。');
+  action(event.currentTarget, 'admin-status', (store) => store.logout(), 'ログアウトしました。');
 
 $('container-list').addEventListener('input', (event) => {
   const form = event.target.closest('form');
@@ -451,7 +475,7 @@ $('container-list').addEventListener('submit', (event) => {
   const form = event.target;
   const occupied = Number(form.elements.occupied.value);
   delete form.dataset.dirty;
-  action(event.submitter, 'admin-status', () => store.setOccupied(form.dataset.id, occupied), '部屋の利用状況を更新しました。');
+  action(event.submitter ?? form.querySelector('button'), 'admin-status', (store) => store.setOccupied(form.dataset.id, occupied), '部屋の利用状況を更新しました。');
 });
 
 $('container-list').addEventListener('click', (event) => {
@@ -470,7 +494,7 @@ $('container-list').addEventListener('click', (event) => {
     return;
   }
   if (window.confirm(`${roomPosition(item)}（${spaceFor(item).name}）を削除しますか？`)) {
-    action(button, 'admin-status', () => store.remove(item.id), '部屋を削除しました。');
+    action(button, 'admin-status', (store) => store.remove(item.id), '部屋を削除しました。');
   }
 });
 
@@ -483,7 +507,7 @@ $('analytics').addEventListener('click', (event) => {
   addForm.elements.label.focus();
 });
 
-addForm.addEventListener('submit', async (event) => {
+addForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const { type, slot, label } = addForm.elements;
   const placement = availableSlots(containers).find(({ level, column }) => roomId(level, column) === slot.value);
@@ -491,80 +515,168 @@ addForm.addEventListener('submit', async (event) => {
     message('admin-status', '接続できる位置を選んでください。', true);
     return;
   }
-  await action(event.submitter, 'admin-status', async () => {
-    await store.add(type.value, placement, type.value === 'custom' ? label.value.trim() : '');
-    label.value = '';
-  }, '部屋を追加しました。');
-  renderPlacement();
+  const roomType = type.value;
+  const roomLabel = roomType === 'custom' ? label.value.trim() : '';
+  action(
+    event.submitter ?? addButton,
+    'admin-status',
+    (store) => store.add(roomType, placement, roomLabel),
+    '部屋を追加しました。',
+    () => { label.value = ''; },
+  );
 });
 
 $('reset-demo').onclick = (event) => {
-  if (window.confirm('このブラウザーのデモデータを初期状態に戻しますか？')) {
+  const siteName = activeSite.location.name;
+  if (window.confirm(`${siteName}のデモデータを初期状態に戻しますか？`)) {
     $('container-list').querySelectorAll('form').forEach((form) => delete form.dataset.dirty);
-    action(event.currentTarget, 'admin-status', () => store.reset(), 'デモデータを初期状態に戻しました。');
+    action(event.currentTarget, 'admin-status', (store) => store.reset(), 'デモデータを初期状態に戻しました。');
   }
 };
 
-try {
-  const surveyButton = surveyForm.querySelector('button');
+function stopSurveys(context) {
+  const subscription = context.surveySubscription;
+  context.surveySubscription = null;
+  subscription?.stop?.();
+}
+
+function stopSite(context) {
+  if (!context) return;
+  stopSurveys(context);
+  context.stopContainers?.();
+  context.stopAuth?.();
+  context.store?.dispose?.();
+}
+
+function refreshSite() {
+  publicView();
+  renderContainers();
+  renderAnalytics();
+}
+
+function resetSiteView(location) {
+  containers = [];
+  surveys = [];
+  selectedRoomId = undefined;
+  availability = 'loading';
+  cached = false;
+  analyticsState = 'loading';
+  authenticated = false;
+  $('plan').scrollLeft = 0;
+
+  for (const id of ['availability-location-name', 'admin-location-name', 'survey-location-name']) {
+    message(id, location.name);
+  }
+  message('admin-mode', '接続中…');
+  message('admin-status', '');
+  message('survey-status', '');
+  $('admin-login').hidden = true;
+  $('admin-dashboard').hidden = true;
+  $('container-list').replaceChildren();
+  $('analytics').replaceChildren();
+  for (const button of [$('demo-login'), loginForm.querySelector('button'), $('sign-out'), $('reset-demo')]) {
+    button.disabled = false;
+  }
   surveyButton.disabled = true;
-  store = await createStore();
-  surveyButton.disabled = false;
-  message(
-    'admin-mode',
-    store.demo ? 'デモモード · データはこのブラウザーに保存されます。' : 'Firebase 接続モード',
-  );
-  $('demo-login').hidden = !store.demo;
-  $('login-form').hidden = store.demo;
-  $('reset-panel').hidden = !store.demo;
-  store.containers(
-    (data, fromCache = false) => {
-      containers = data;
-      cached = fromCache;
-      availability = 'ready';
-      publicView();
-      renderContainers();
+  loginForm.reset();
+  surveyForm.reset();
+  syncIdeaField();
+  addForm.reset();
+  addForm.elements.type.value = spaceTypes[0];
+  addForm.elements.slot.replaceChildren();
+  syncRoomLabelField();
+  renderPlacement();
+  publicView();
+}
+
+function updateAuthentication(context, isAdmin) {
+  if (activeSite !== context) return;
+  stopSurveys(context);
+  surveys = [];
+  analyticsState = 'loading';
+  authenticated = isAdmin;
+  $('admin-login').hidden = isAdmin;
+  $('admin-dashboard').hidden = !isAdmin;
+  if (!isAdmin) {
+    $('container-list').replaceChildren();
+    $('analytics').replaceChildren();
+    return;
+  }
+  renderContainers();
+  renderAnalytics();
+  const subscription = {};
+  context.surveySubscription = subscription;
+  const isCurrent = () => activeSite === context && context.surveySubscription === subscription;
+  subscription.stop = context.store.surveys(
+    (data) => {
+      if (!isCurrent()) return;
+      surveys = data;
+      analyticsState = 'ready';
       renderAnalytics();
     },
     () => {
-      availability = 'error';
-      publicView();
-      renderContainers();
+      if (!isCurrent()) return;
+      analyticsState = 'error';
       renderAnalytics();
     },
   );
-  store.auth(
-    (isAdmin) => {
-      unsubscribeSurveys?.();
-      surveys = [];
-      analyticsState = 'loading';
-      authenticated = isAdmin;
-      $('admin-login').hidden = isAdmin;
-      $('admin-dashboard').hidden = !isAdmin;
-      if (!isAdmin) {
-        $('container-list').replaceChildren();
-        $('analytics').replaceChildren();
-        return;
-      }
-      renderContainers();
-      renderAnalytics();
-      unsubscribeSurveys = store.surveys(
-        (data) => {
-          surveys = data;
-          analyticsState = 'ready';
-          renderAnalytics();
-        },
-        () => {
-          analyticsState = 'error';
-          renderAnalytics();
-        },
-      );
-    },
-    () => message('admin-status', 'ログイン状態を確認できませんでした。', true),
-  );
-} catch {
-  availability = 'error';
-  publicView();
-  message('survey-status', '接続またはブラウザーの保存設定を確認してください。', true);
-  message('admin-status', '管理機能を初期化できませんでした。', true);
 }
+
+async function connectSite(location) {
+  const previous = activeSite;
+  const context = { location, pending: new Set() };
+  activeSite = context;
+  stopSite(previous);
+  resetSiteView(location);
+
+  try {
+    const store = await createStore(location.id);
+    if (activeSite !== context) {
+      store.dispose?.();
+      return;
+    }
+    context.store = store;
+    surveyButton.disabled = false;
+    message('admin-mode', store.demo
+      ? 'デモモード · データはこのブラウザーに保存されます。'
+      : 'Firebase 接続モード');
+    $('demo-login').hidden = !store.demo;
+    loginForm.hidden = store.demo;
+    $('reset-panel').hidden = !store.demo;
+    context.stopContainers = store.containers(
+      (data, fromCache = false) => {
+        if (activeSite !== context) return;
+        containers = data;
+        cached = fromCache;
+        availability = 'ready';
+        refreshSite();
+      },
+      () => {
+        if (activeSite !== context) return;
+        containers = [];
+        availability = 'error';
+        refreshSite();
+      },
+    );
+    context.stopAuth = store.auth(
+      (isAdmin) => updateAuthentication(context, isAdmin),
+      () => {
+        if (activeSite === context) message('admin-status', 'ログイン状態を確認できませんでした。', true);
+      },
+    );
+  } catch {
+    if (activeSite !== context) return;
+    stopSite(context);
+    context.store = undefined;
+    surveyButton.disabled = true;
+    availability = 'error';
+    authenticated = false;
+    $('admin-login').hidden = true;
+    $('admin-dashboard').hidden = true;
+    publicView();
+    message('survey-status', '接続またはブラウザーの保存設定を確認してください。', true);
+    message('admin-status', '管理機能を初期化できませんでした。', true);
+  }
+}
+
+subscribeLocation(connectSite);

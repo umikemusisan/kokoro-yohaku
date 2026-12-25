@@ -186,6 +186,17 @@ section[id], #main { scroll-margin-top: 1.2rem; }
 }
 .section p:not(.eyebrow) { font-size: .9rem; }
 .freshness { font-size: .74rem; color: var(--muted); text-align: right; }
+.availability-controls { display: grid; gap: 5px; width: min(100%, 15rem); }
+.location-picker { display: grid; gap: 4px; }
+.location-picker select { border-color: #aab9a7; background-color: var(--white); }
+.section .selected-location {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 8px;
+  color: var(--green-dark);
+  font-size: .82rem;
+}
 .overview {
   display: flex;
   gap: 12px;
@@ -518,7 +529,20 @@ section[id], #main { scroll-margin-top: 1.2rem; }
 }
 .location-access dt { font-weight: 700; }
 .location-access dd { margin: 0; }
-.location-detail .btn { margin-top: 14px; }
+.section .location-availability {
+  margin-top: 14px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--green-dark);
+  font-weight: 700;
+}
+.location-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 11px;
+}
 
 .survey-grid form, .login form { display: grid; gap: 10px; }
 label { display: grid; gap: 4px; font-size: .86rem; font-weight: 750; }
@@ -545,6 +569,8 @@ input, select {
   font-size: .81rem;
 }
 .admin-title { font-size: 2.6rem; }
+.admin-header { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.admin-header .location-picker { width: min(100%, 15rem); }
 .admin-panel, .login, #admin-status { margin-top: 16px; }
 .login { max-width: 440px; }
 .add-form, .container-row, .occupancy-form {
@@ -634,6 +660,9 @@ input, select {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .guide-band .cards { grid-template-columns: 1fr; }
   .section-head { align-items: start; flex-direction: column; gap: 5px; }
+  .availability-controls { width: 100%; margin-top: 6px; }
+  .admin-header { align-items: start; flex-direction: column; gap: 8px; }
+  .admin-header .location-picker { width: 100%; }
   .freshness { text-align: left; }
   .footer-inner { flex-wrap: wrap; }
   .footer-inner p { width: 100%; order: 2; }

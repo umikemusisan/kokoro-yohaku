@@ -1,3 +1,5 @@
+import { locations } from './location-data.js';
+
 export const spaces = {
   study: {
     name: '自習スペース',
@@ -79,6 +81,20 @@ export const spaces = {
 export const spaceTypes = Object.keys(spaces);
 export const maxColumn = 19;
 export const maxIdeaLength = 24;
+export const defaultLocationId = 'tsuruma';
+
+const occupiedAtStart = {
+  tsuruma: ['bed', 'animal'],
+  meijo: ['study'],
+  hisaya: ['study', 'bed', 'exercise'],
+  morikoro: [],
+};
+
+export function assertLocationId(locationId) {
+  if (!locations.some(location => location.id === locationId)) {
+    throw new Error('候補の設置場所を選んでください。');
+  }
+}
 
 const customSpace = {
   icon: 'cushion',
@@ -156,7 +172,9 @@ export function surveyResponse({ used, wanted, rating, idea }) {
   return wanted === 'other' ? { ...response, idea: proposalName(idea) } : response;
 }
 
-export function seedDemo() {
+export function seedDemo(locationId = defaultLocationId) {
+  assertLocationId(locationId);
+  const occupiedTypes = occupiedAtStart[locationId];
   const now = Date.now();
   const wanted = [
     'bed', 'bed', 'bed', 'bed', 'bed', 'study',
@@ -166,7 +184,7 @@ export function seedDemo() {
     containers: spaceTypes.map((type, column) => ({
       ...newRoom(type, { level: 0, column }),
       id: roomId(0, column),
-      occupied: type === 'bed' || type === 'animal' ? 1 : 0,
+      occupied: occupiedTypes.includes(type) ? 1 : 0,
       updatedAt: now,
     })),
     surveys: wanted.map((type, index) => surveyResponse({

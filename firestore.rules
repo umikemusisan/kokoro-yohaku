@@ -59,13 +59,21 @@ service cloud.firestore {
       return 'L' + string(level) + 'C' + string(column);
     }
 
-    function blockPath(level, column) {
-      let id = blockId(level, column);
-      return /databases/$(database)/documents/blocks/$(id);
+    function scopedLocation(locationId) {
+      return locationId in ['meijo', 'hisaya', 'morikoro'];
     }
 
-    function layoutPath() {
-      return /databases/$(database)/documents/blockLayout/ground;
+    function blockPath(locationId, level, column) {
+      let id = blockId(level, column);
+      return locationId == 'tsuruma'
+        ? /databases/$(database)/documents/blocks/$(id)
+        : /databases/$(database)/documents/locations/$(locationId)/blocks/$(id);
+    }
+
+    function layoutPath(locationId) {
+      return locationId == 'tsuruma'
+        ? /databases/$(database)/documents/blockLayout/ground
+        : /databases/$(database)/documents/locations/$(locationId)/blockLayout/ground;
     }
 
     function validColumn(value) {
@@ -105,60 +113,109 @@ service cloud.firestore {
         || (column == after.right && extendsRight(before, after));
     }
 
-    function groundRoomAdded(column) {
-      return !exists(blockPath(0, column)) && existsAfter(blockPath(0, column));
+    function groundRoomAdded(locationId, column) {
+      return !exists(blockPath(locationId, 0, column)) && existsAfter(blockPath(locationId, 0, column));
     }
 
-    function groundRoomRemoved(column) {
-      return exists(blockPath(0, column)) && !existsAfter(blockPath(0, column));
+    function groundRoomRemoved(locationId, column) {
+      return exists(blockPath(locationId, 0, column)) && !existsAfter(blockPath(locationId, 0, column));
     }
 
-    function groundAdditionMatchesLayout(column) {
-      return existsAfter(layoutPath())
-        && ((!exists(layoutPath()) && column == 0
-            && getAfter(layoutPath()).data.left == column && getAfter(layoutPath()).data.right == column)
-          || (exists(layoutPath()) && addsEdge(get(layoutPath()).data, getAfter(layoutPath()).data, column)));
+    function groundAdditionMatchesLayout(locationId, column) {
+      return existsAfter(layoutPath(locationId))
+        && ((!exists(layoutPath(locationId)) && column == 0
+            && getAfter(layoutPath(locationId)).data.left == column && getAfter(layoutPath(locationId)).data.right == column)
+          || (exists(layoutPath(locationId)) && addsEdge(get(layoutPath(locationId)).data, getAfter(layoutPath(locationId)).data, column)));
     }
 
-    function groundRemovalMatchesLayout(column) {
-      return exists(layoutPath())
-        && ((!existsAfter(layoutPath())
-            && get(layoutPath()).data.left == column && get(layoutPath()).data.right == column)
-          || (existsAfter(layoutPath()) && addsEdge(getAfter(layoutPath()).data, get(layoutPath()).data, column)));
+    function groundRemovalMatchesLayout(locationId, column) {
+      return exists(layoutPath(locationId))
+        && ((!existsAfter(layoutPath(locationId))
+            && get(layoutPath(locationId)).data.left == column && get(layoutPath(locationId)).data.right == column)
+          || (existsAfter(layoutPath(locationId)) && addsEdge(getAfter(layoutPath(locationId)).data, get(layoutPath(locationId)).data, column)));
     }
 
-    function layoutMovesOneEdge(before, after) {
-      return (extendsLeft(before, after) && groundRoomAdded(after.left))
-        || (extendsRight(before, after) && groundRoomAdded(after.right))
-        || (extendsLeft(after, before) && groundRoomRemoved(before.left))
-        || (extendsRight(after, before) && groundRoomRemoved(before.right));
+    function layoutMovesOneEdge(locationId, before, after) {
+      return (extendsLeft(before, after) && groundRoomAdded(locationId, after.left))
+        || (extendsRight(before, after) && groundRoomAdded(locationId, after.right))
+        || (extendsLeft(after, before) && groundRoomRemoved(locationId, before.left))
+        || (extendsRight(after, before) && groundRoomRemoved(locationId, before.right));
     }
 
+    function canCreateBlock(locationId, id) {
+      let d = request.resource.data;
+      return admin() && validBlock(id) && d.occupied == 0
+        && (d.level == 0
+          ? groundAdditionMatchesLayout(locationId, d.column)
+          : existsAfter(blockPath(locationId, 0, d.column)));
+    }
+
+    function canUpdateBlock(id) {
+      return admin() && validBlock(id) && occupancyUpdate();
+    }
+
+    function canDeleteBlock(locationId) {
+      let d = resource.data;
+      return admin() && d.occupied == 0
+        && (d.level == 1 || (groundRemovalMatchesLayout(locationId, d.column)
+          && !existsAfter(blockPath(locationId, 1, d.column))));
+    }
+
+    function canCreateLayout(locationId) {
+      let bounds = request.resource.data;
+      return admin() && validLayout(bounds)
+        && bounds.left == 0 && bounds.right == 0 && groundRoomAdded(locationId, 0);
+    }
+
+    function canUpdateLayout(locationId) {
+      return admin() && validLayout(request.resource.data)
+        && layoutMovesOneEdge(locationId, resource.data, request.resource.data);
+    }
+
+    function canDeleteLayout(locationId) {
+      return admin() && resource.data.left == resource.data.right
+        && groundRoomRemoved(locationId, resource.data.left);
+    }
+
+    // 鶴舞公園は従来のパスを使い、既存データを保持します。
     match /blocks/{id} {
       allow read: if true;
-      allow create: if admin() && validBlock(id) && request.resource.data.occupied == 0
-        && (request.resource.data.level == 0
-          ? groundAdditionMatchesLayout(request.resource.data.column)
-          : existsAfter(blockPath(0, request.resource.data.column)));
-      allow update: if admin() && validBlock(id) && occupancyUpdate();
-      allow delete: if admin() && resource.data.occupied == 0
-        && (resource.data.level == 1 || (groundRemovalMatchesLayout(resource.data.column)
-          && !existsAfter(blockPath(1, resource.data.column))));
+      allow create: if canCreateBlock('tsuruma', id);
+      allow update: if canUpdateBlock(id);
+      allow delete: if canDeleteBlock('tsuruma');
     }
 
     match /blockLayout/ground {
       allow read: if admin();
-      allow create: if admin() && validLayout(request.resource.data)
-        && request.resource.data.left == 0 && request.resource.data.right == 0 && groundRoomAdded(0);
-      allow update: if admin() && validLayout(request.resource.data)
-        && layoutMovesOneEdge(resource.data, request.resource.data);
-      allow delete: if admin() && resource.data.left == resource.data.right
-        && groundRoomRemoved(resource.data.left);
+      allow create: if canCreateLayout('tsuruma');
+      allow update: if canUpdateLayout('tsuruma');
+      allow delete: if canDeleteLayout('tsuruma');
     }
 
     match /blockSurveys/{id} {
       allow read: if admin();
       allow create: if validBlockSurvey();
+    }
+
+    match /locations/{locationId} {
+      match /blocks/{id} {
+        allow read: if scopedLocation(locationId);
+        allow create: if scopedLocation(locationId) && canCreateBlock(locationId, id);
+        allow update: if scopedLocation(locationId) && canUpdateBlock(id);
+        allow delete: if scopedLocation(locationId) && canDeleteBlock(locationId);
+      }
+
+      match /blockLayout/ground {
+        allow read: if scopedLocation(locationId) && admin();
+        allow create: if scopedLocation(locationId) && canCreateLayout(locationId);
+        allow update: if scopedLocation(locationId) && canUpdateLayout(locationId);
+        allow delete: if scopedLocation(locationId) && canDeleteLayout(locationId);
+      }
+
+      match /blockSurveys/{id} {
+        allow read: if scopedLocation(locationId) && admin();
+        allow create: if scopedLocation(locationId) && validBlockSurvey();
+      }
     }
 
     // 旧版クライアントのデータとアクセス条件を保持します。

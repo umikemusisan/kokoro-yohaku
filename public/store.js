@@ -1,22 +1,35 @@
 import { firebaseConfig } from './config.js';
-import { availableSlots, canRemoveRoom, newRoom, roomId, seedDemo, surveyResponse } from './model.js';
+import {
+  assertLocationId, availableSlots, canRemoveRoom, defaultLocationId, newRoom, roomId, seedDemo, surveyResponse,
+} from './model.js';
 
 const KEY = 'kokoro-yohaku-block-demo-v1';
 const SESSION = 'kokoro-yohaku-block-demo-admin';
+const demoAuthListeners = new Set();
+const demoDataEvents = new EventTarget();
 
-export async function createStore() {
+export async function createStore(locationId = defaultLocationId) {
+  assertLocationId(locationId);
   if (firebaseConfig) {
     const { firebaseStore } = await import('./firebase-store.js');
-    return firebaseStore(firebaseConfig);
+    return firebaseStore(firebaseConfig, locationId);
   }
-  return demoStore();
+  return demoStore(locationId);
 }
 
-function demoStore() {
+async function demoStore(locationId) {
+  const key = locationId === defaultLocationId ? KEY : `${KEY}-${locationId}`;
+  const resetState = () => seedDemo(locationId);
+  const initialize = () => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(resetState()));
+  };
+  if (navigator.locks) await navigator.locks.request(key, initialize);
+  else initialize();
+
   const readers = new Set();
   const surveyReaders = new Set();
   const authReaders = new Set();
-  const read = () => JSON.parse(localStorage.getItem(KEY)) ?? seedDemo();
+  const read = () => JSON.parse(localStorage.getItem(key)) ?? resetState();
 
   const notify = () => {
     const state = read();
@@ -24,13 +37,17 @@ function demoStore() {
     surveyReaders.forEach(callback => callback(state.surveys));
   };
   const write = state => {
-    localStorage.setItem(KEY, JSON.stringify(state));
-    notify();
+    localStorage.setItem(key, JSON.stringify(state));
+    demoDataEvents.dispatchEvent(new Event(key));
   };
-  if (!localStorage.getItem(KEY)) write(seedDemo());
-  window.addEventListener('storage', event => {
-    if (event.key === KEY || event.key === null) notify();
-  });
+  const storageChanged = event => {
+    if (event.key === key || event.key === null) notify();
+  };
+  window.addEventListener('storage', storageChanged);
+  demoDataEvents.addEventListener(key, notify);
+
+  const notifyAuth = admin => authReaders.forEach(callback => callback(admin));
+  demoAuthListeners.add(notifyAuth);
 
   const isAdmin = () => sessionStorage.getItem(SESSION) === 'yes';
   const requireAdmin = () => {
@@ -42,7 +59,7 @@ function demoStore() {
       change(state);
       write(state);
     };
-    return navigator.locks ? navigator.locks.request(KEY, commit) : commit();
+    return navigator.locks ? navigator.locks.request(key, commit) : commit();
   };
   const subscribe = (set, callback, value) => {
     set.add(callback);
@@ -52,6 +69,14 @@ function demoStore() {
 
   return {
     demo: true,
+    dispose: () => {
+      window.removeEventListener('storage', storageChanged);
+      demoDataEvents.removeEventListener(key, notify);
+      demoAuthListeners.delete(notifyAuth);
+      readers.clear();
+      surveyReaders.clear();
+      authReaders.clear();
+    },
     containers: callback => subscribe(readers, callback, read().containers),
     surveys: callback => {
       requireAdmin();
@@ -60,11 +85,11 @@ function demoStore() {
     auth: callback => subscribe(authReaders, callback, isAdmin()),
     login: async () => {
       sessionStorage.setItem(SESSION, 'yes');
-      authReaders.forEach(callback => callback(true));
+      demoAuthListeners.forEach(notify => notify(true));
     },
     logout: async () => {
       sessionStorage.removeItem(SESSION);
-      authReaders.forEach(callback => callback(false));
+      demoAuthListeners.forEach(notify => notify(false));
     },
     answer: answer => mutate(state => state.surveys.push(surveyResponse(answer))),
     setOccupied: (id, occupied) => mutate(state => {
@@ -92,7 +117,7 @@ function demoStore() {
     }),
     reset: () => mutate(state => {
       requireAdmin();
-      Object.assign(state, seedDemo());
+      Object.assign(state, resetState());
     }),
   };
 }

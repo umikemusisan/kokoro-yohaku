@@ -23,6 +23,19 @@ test('初期レイアウトは5種類の一人部屋を地上に並べる', () =
   assert.deepEqual(totals(containers), { capacity: 5, occupied: 2 });
 });
 
+test('設置場所ごとにデモの空室数が異なる', () => {
+  const freeRooms = locationId => {
+    const { capacity, occupied } = totals(seedDemo(locationId).containers);
+    return capacity - occupied;
+  };
+  assert.equal(freeRooms(), 3);
+  assert.equal(freeRooms('tsuruma'), 3);
+  assert.equal(freeRooms('meijo'), 4);
+  assert.equal(freeRooms('hisaya'), 2);
+  assert.equal(freeRooms('morikoro'), 5);
+  assert.throws(() => seedDemo('unknown'), /候補の設置場所/);
+});
+
 test('地上の追加位置は列の端、2段目は地上の部屋の上', () => {
   const { containers } = seedDemo();
   assert.deepEqual(availableSlots([]), [{ level: 0, column: 0 }]);
