@@ -7,6 +7,7 @@
     <title>こころの余白 | ひとりで過ごせる小さな個室</title>
     <link rel="stylesheet" href="./style.css" />
     <script type="module" src="./app.js"></script>
+    <script type="module" src="./locations.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">本文へ移動</a>
@@ -17,6 +18,7 @@
           <a href="#spaces">空き状況</a>
           <a href="#guide">過ごし方</a>
           <a href="#facility">個室の配置</a>
+          <a href="#locations">設置場所</a>
         </nav>
         <a class="admin-link" href="#admin"><span data-icon="lock"></span><span>管理者</span></a>
       </div>
@@ -70,6 +72,30 @@
               <small>個室は一室につき一人で利用できます。</small>
             </div>
             <div id="facility-detail" class="detail"></div>
+          </div>
+        </section>
+        <section class="locations-band" id="locations" aria-labelledby="locations-heading">
+          <div class="shell section">
+            <h2 id="locations-heading">設置場所</h2>
+            <p>愛知県内の4か所を紹介します。発表用の設置イメージです。</p>
+            <div class="locations-layout" hidden>
+              <ul id="location-list" class="location-list" aria-label="設置場所を選ぶ"></ul>
+              <article id="location-detail" class="location-detail" aria-labelledby="location-name">
+                <h3 id="location-name"></h3>
+                <p id="location-headline" class="location-headline"></p>
+                <dl class="location-access">
+                  <dt>エリア</dt>
+                  <dd id="location-area"></dd>
+                  <dt>アクセス</dt>
+                  <dd id="location-access"></dd>
+                </dl>
+                <p id="location-description"></p>
+                <a id="location-source" class="btn outline">
+                  公園の公式アクセス <span aria-hidden="true">↗</span>
+                </a>
+              </article>
+              <p id="location-selection" class="visually-hidden" role="status"></p>
+            </div>
           </div>
         </section>
         <section class="survey-band" id="survey">

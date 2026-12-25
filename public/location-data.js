@@ -1,0 +1,38 @@
+export const locations = [
+  {
+    id: 'tsuruma',
+    name: '鶴舞公園',
+    area: '名古屋市昭和区',
+    access: 'JR中央線「鶴舞」駅からすぐ。地下鉄鶴舞線「鶴舞」駅は4番出口。',
+    headline: '駅から公園に入りやすい場所',
+    description: '通学や散歩の途中に立ち寄り、短い時間でも一人で休める配置を想定しています。',
+    sourceUrl: 'https://tsurumapark.info/access/',
+  },
+  {
+    id: 'meijo',
+    name: '名城公園',
+    area: '名古屋市北区',
+    access: '地下鉄名城線「名城公園」駅4番出入口からすぐ。',
+    headline: 'フラワープラザ周辺',
+    description: '緑のある散策路から立ち寄れる場所に、静かに休んだり自習したりできる部屋を想定しています。',
+    sourceUrl: 'https://www.meijyo-fp.com/access/index.html',
+  },
+  {
+    id: 'hisaya',
+    name: '久屋大通公園',
+    area: '名古屋市中区',
+    access: '最寄りは地下鉄名城線・桜通線「久屋大通」駅。',
+    headline: '久屋大通駅に近い公園の北側',
+    description: '都心の通学や買い物の途中に、少しだけ一人になりたいときに使える部屋を想定しています。',
+    sourceUrl: 'https://rhp.nagoya/access.html',
+  },
+  {
+    id: 'morikoro',
+    name: '愛・地球博記念公園',
+    area: '長久手市',
+    access: 'リニモ「愛・地球博記念公園」駅からすぐ。',
+    headline: 'モリコロパークの駅側',
+    description: '公園を歩く前後に、駅側で一人でひと休みできる場所を想定しています。',
+    sourceUrl: 'https://www.aichi-koen.com/moricoro/access/',
+  },
+];
